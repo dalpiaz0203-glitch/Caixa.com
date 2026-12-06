@@ -1,0 +1,6 @@
+{
+  "name": "CaixaObra — Gestão Financeira e Fluxo de Caixa",
+  "description": "Sistema corporativo de fluxo de caixa, centros de custo por obra, controle de saldos bancários e aplicações, cadastro empresarial e relatórios comparativos em PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,307 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isMonthKey(val) {
+      return val is string && val.size() == 7 && val.matches('^\\d{4}-\\d{2}$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidCompany(data) {
+      return data.keys().hasAll([
+        'ownerId', 'razaoSocial', 'regimeTributario', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'razaoSocial', 'nomeFantasia', 'cnpj', 'inscricaoEstadual',
+        'inscricaoMunicipal', 'regimeTributario', 'cep', 'logradouro', 'numero',
+        'complemento', 'bairro', 'cidade', 'uf', 'telefone', 'emailFinanceiro',
+        'site', 'responsavelLegal', 'contadorResponsavel', 'observacoesPdf',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isStrLen(data.razaoSocial, 1, 160) &&
+      data.regimeTributario in ['Simples Nacional', 'Lucro Presumido', 'Lucro Real', 'MEI', 'Outro'] &&
+      (!('nomeFantasia' in data) || isStrLen(data.nomeFantasia, 0, 160)) &&
+      (!('cnpj' in data) || isStrLen(data.cnpj, 0, 24)) &&
+      (!('inscricaoEstadual' in data) || isStrLen(data.inscricaoEstadual, 0, 40)) &&
+      (!('inscricaoMunicipal' in data) || isStrLen(data.inscricaoMunicipal, 0, 40)) &&
+      (!('cep' in data) || isStrLen(data.cep, 0, 16)) &&
+      (!('logradouro' in data) || isStrLen(data.logradouro, 0, 160)) &&
+      (!('numero' in data) || isStrLen(data.numero, 0, 24)) &&
+      (!('complemento' in data) || isStrLen(data.complemento, 0, 80)) &&
+      (!('bairro' in data) || isStrLen(data.bairro, 0, 80)) &&
+      (!('cidade' in data) || isStrLen(data.cidade, 0, 80)) &&
+      (!('uf' in data) || isStrLen(data.uf, 0, 4)) &&
+      (!('telefone' in data) || isStrLen(data.telefone, 0, 32)) &&
+      (!('emailFinanceiro' in data) || isStrLen(data.emailFinanceiro, 0, 120)) &&
+      (!('site' in data) || isStrLen(data.site, 0, 120)) &&
+      (!('responsavelLegal' in data) || isStrLen(data.responsavelLegal, 0, 120)) &&
+      (!('contadorResponsavel' in data) || isStrLen(data.contadorResponsavel, 0, 120)) &&
+      (!('observacoesPdf' in data) || isStrLen(data.observacoesPdf, 0, 500)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAccount(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'accountType', 'initialBalance', 'appliedAmount',
+        'referenceDate', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'name', 'institution', 'agency', 'accountNumber', 'accountType',
+        'initialBalance', 'appliedAmount', 'yieldRateText', 'referenceDate', 'notes',
+        'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isStrLen(data.name, 1, 100) &&
+      (!('institution' in data) || isStrLen(data.institution, 0, 80)) &&
+      (!('agency' in data) || isStrLen(data.agency, 0, 24)) &&
+      (!('accountNumber' in data) || isStrLen(data.accountNumber, 0, 40)) &&
+      data.accountType in ['corrente', 'aplicacao', 'poupanca', 'caixa'] &&
+      (data.initialBalance is int || data.initialBalance is float) &&
+      (data.appliedAmount is int || data.appliedAmount is float) &&
+      data.appliedAmount >= 0 &&
+      (!('yieldRateText' in data) || isStrLen(data.yieldRateText, 0, 40)) &&
+      isIsoDate(data.referenceDate) &&
+      (!('notes' in data) || isStrLen(data.notes, 0, 300)) &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCostCenter(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'budget', 'contractValue', 'status',
+        'startDate', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'code', 'name', 'clientName', 'budget', 'contractValue',
+        'status', 'startDate', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      (!('code' in data) || isStrLen(data.code, 0, 32)) &&
+      isStrLen(data.name, 1, 120) &&
+      (!('clientName' in data) || isStrLen(data.clientName, 0, 120)) &&
+      (data.budget is int || data.budget is float) &&
+      data.budget >= 0 &&
+      (data.contractValue is int || data.contractValue is float) &&
+      data.contractValue >= 0 &&
+      data.status in ['planejada', 'em_andamento', 'pausada', 'concluida'] &&
+      isIsoDate(data.startDate) &&
+      (!('notes' in data) || isStrLen(data.notes, 0, 400)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+        'ownerId', 'type', 'description', 'amount', 'date', 'monthKey',
+        'category', 'costCenterId', 'costCenterName', 'accountId', 'accountName',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'type', 'description', 'amount', 'date', 'monthKey',
+        'category', 'costCenterId', 'costCenterName', 'accountId', 'accountName',
+        'status', 'paymentMethod', 'documentNumber', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.type in ['entrada', 'saida'] &&
+      isStrLen(data.description, 1, 160) &&
+      (data.amount is int || data.amount is float) &&
+      data.amount > 0 &&
+      isIsoDate(data.date) &&
+      isMonthKey(data.monthKey) &&
+      isStrLen(data.category, 1, 64) &&
+      isValidId(data.costCenterId) &&
+      isStrLen(data.costCenterName, 1, 120) &&
+      isValidId(data.accountId) &&
+      isStrLen(data.accountName, 1, 100) &&
+      data.status in ['realizado', 'previsto'] &&
+      (!('paymentMethod' in data) || isStrLen(data.paymentMethod, 0, 40)) &&
+      (!('documentNumber' in data) || isStrLen(data.documentNumber, 0, 60)) &&
+      (!('notes' in data) || isStrLen(data.notes, 0, 400)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /companies/{companyId} {
+      allow get: if isSignedIn() && isValidId(companyId) && companyId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(companyId) &&
+        companyId == request.auth.uid &&
+        isValidCompany(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(companyId) &&
+        companyId == request.auth.uid &&
+        isValidCompany(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'razaoSocial', 'nomeFantasia', 'cnpj', 'inscricaoEstadual',
+          'inscricaoMunicipal', 'regimeTributario', 'cep', 'logradouro', 'numero',
+          'complemento', 'bairro', 'cidade', 'uf', 'telefone', 'emailFinanceiro',
+          'site', 'responsavelLegal', 'contadorResponsavel', 'observacoesPdf',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(companyId) && companyId == request.auth.uid && existing().ownerId == request.auth.uid;
+    }
+
+    match /accounts/{accountId} {
+      allow get: if isSignedIn() && isValidId(accountId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidAccount(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidAccount(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'initialBalance', 'appliedAmount', 'referenceDate', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'institution', 'agency', 'accountNumber', 'accountType',
+            'initialBalance', 'appliedAmount', 'yieldRateText', 'referenceDate',
+            'notes', 'active', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(accountId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /costCenters/{costCenterId} {
+      allow get: if isSignedIn() && isValidId(costCenterId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(costCenterId) &&
+        isValidCostCenter(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(costCenterId) &&
+        isValidCostCenter(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'name', 'clientName', 'budget', 'contractValue',
+            'status', 'startDate', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(costCenterId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && isValidId(transactionId) && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(transactionId) &&
+        isValidTransaction(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().accountId == 'sem_conta' ||
+          (
+            existsAfter(/databases/$(database)/documents/accounts/$(incoming().accountId)) &&
+            getAfter(/databases/$(database)/documents/accounts/$(incoming().accountId)).data.ownerId == request.auth.uid
+          )
+        ) &&
+        (
+          incoming().costCenterId == 'geral' ||
+          (
+            existsAfter(/databases/$(database)/documents/costCenters/$(incoming().costCenterId)) &&
+            getAfter(/databases/$(database)/documents/costCenters/$(incoming().costCenterId)).data.ownerId == request.auth.uid
+          )
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(transactionId) &&
+        isValidTransaction(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().accountId == 'sem_conta' ||
+          (
+            existsAfter(/databases/$(database)/documents/accounts/$(incoming().accountId)) &&
+            getAfter(/databases/$(database)/documents/accounts/$(incoming().accountId)).data.ownerId == request.auth.uid
+          )
+        ) &&
+        (
+          incoming().costCenterId == 'geral' ||
+          (
+            existsAfter(/databases/$(database)/documents/costCenters/$(incoming().costCenterId)) &&
+            getAfter(/databases/$(database)/documents/costCenters/$(incoming().costCenterId)).data.ownerId == request.auth.uid
+          )
+        ) &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'description', 'amount', 'date', 'monthKey', 'category',
+            'costCenterId', 'costCenterName', 'accountId', 'accountName',
+            'status', 'paymentMethod', 'documentNumber', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(transactionId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

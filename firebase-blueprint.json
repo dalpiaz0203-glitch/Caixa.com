@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "Company": {
+      "title": "Company",
+      "description": "Cadastro completo da empresa proprietária do fluxo de caixa e relatórios PDF.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "razaoSocial": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "nomeFantasia": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "cnpj": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "inscricaoEstadual": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "inscricaoMunicipal": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "regimeTributario": {
+          "type": "string",
+          "enum": ["Simples Nacional", "Lucro Presumido", "Lucro Real", "MEI", "Outro"],
+          "maxLength": 40
+        },
+        "cep": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16
+        },
+        "logradouro": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "numero": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "complemento": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "bairro": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "cidade": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "uf": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4
+        },
+        "telefone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "emailFinanceiro": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "site": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "responsavelLegal": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "contadorResponsavel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "observacoesPdf": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "razaoSocial", "regimeTributario", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Conta bancária, caixa físico ou aplicação financeira com saldo inicial e valores aplicados.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "institution": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "agency": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "accountNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["corrente", "aplicacao", "poupanca", "caixa"],
+          "maxLength": 24
+        },
+        "initialBalance": {
+          "type": "number"
+        },
+        "appliedAmount": {
+          "type": "number"
+        },
+        "yieldRateText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "referenceDate": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "accountType", "initialBalance", "appliedAmount", "referenceDate", "active", "createdAt", "updatedAt"]
+    },
+    "CostCenter": {
+      "title": "CostCenter",
+      "description": "Centro de custo ou obra para alocação de despesas, receitas e análise orçamentária.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "budget": {
+          "type": "number"
+        },
+        "contractValue": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planejada", "em_andamento", "pausada", "concluida"],
+          "maxLength": 24
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "budget", "contractValue", "status", "startDate", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Lançamento financeiro de entrada ou saída vinculado a uma conta e centro de custo (obra).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["entrada", "saida"],
+          "maxLength": 16
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "amount": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "costCenterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "costCenterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["realizado", "previsto"],
+          "maxLength": 16
+        },
+        "paymentMethod": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "documentNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "type", "description", "amount", "date", "monthKey", "category", "costCenterId", "costCenterName", "accountId", "accountName", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Cadastro empresarial do usuário autenticado (companyId === uid)."
+    },
+    "/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Contas bancárias, caixa e aplicações financeiras do usuário."
+    },
+    "/costCenters/{costCenterId}": {
+      "schema": { "$ref": "#/entities/CostCenter" },
+      "description": "Centros de custo e obras cadastradas pelo usuário."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Lançamentos financeiros de entradas e saídas por mês e obra."
+    }
+  }
+}
