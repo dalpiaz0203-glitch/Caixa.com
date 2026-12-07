@@ -13,6 +13,7 @@ import {
   CashTransaction,
   CompanyProfile,
   CostCenter,
+  CustomCategory,
   FIELD_LIMITS,
 } from '../types/finance';
 import { clampStr, getTodayIso } from '../utils/format';
@@ -21,6 +22,7 @@ export type CompanyInput = Omit<CompanyProfile, 'id' | 'ownerId' | 'createdAt' |
 export type AccountInput = Omit<BankAccount, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>;
 export type CostCenterInput = Omit<CostCenter, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>;
 export type TransactionInput = Omit<CashTransaction, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>;
+export type CategoryInput = Omit<CustomCategory, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>;
 
 function sanitizeId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -345,6 +347,47 @@ export async function createAccountTransfer(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'transactions_transfer_batch');
+  }
+}
+
+export async function createCategory(uid: string, input: CategoryInput): Promise<string> {
+  const newRef = doc(collection(db, 'categories'));
+  const path = `categories/${newRef.id}`;
+  try {
+    await setDoc(newRef, {
+      ownerId: uid,
+      name: clampStr(input.name, FIELD_LIMITS.category.name) || 'Nova Categoria',
+      type: input.type,
+      description: clampStr(input.description, FIELD_LIMITS.category.description),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return newRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCategory(categoryId: string, input: CategoryInput): Promise<void> {
+  const path = `categories/${categoryId}`;
+  try {
+    await updateDoc(doc(db, 'categories', categoryId), {
+      name: clampStr(input.name, FIELD_LIMITS.category.name) || 'Categoria',
+      type: input.type,
+      description: clampStr(input.description, FIELD_LIMITS.category.description),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCategory(categoryId: string): Promise<void> {
+  const path = `categories/${categoryId}`;
+  try {
+    await deleteDoc(doc(db, 'categories', categoryId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

@@ -95,6 +95,16 @@ export interface CashTransaction {
   updatedAt?: Timestamp;
 }
 
+export interface CustomCategory {
+  id: string;
+  ownerId: string;
+  name: string;
+  type: TransactionType;
+  description: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export const FIELD_LIMITS = {
   company: {
     razaoSocial: 160,
@@ -138,6 +148,10 @@ export const FIELD_LIMITS = {
     paymentMethod: 40,
     documentNumber: 60,
     notes: 400,
+  },
+  category: {
+    name: 64,
+    description: 200,
   },
 } as const;
 

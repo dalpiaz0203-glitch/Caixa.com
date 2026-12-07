@@ -23,6 +23,7 @@ import {
   LogOut,
   Menu,
   Plus,
+  Tag,
   X,
 } from 'lucide-react';
 import {
@@ -37,6 +38,7 @@ import {
   CashTransaction,
   CompanyProfile,
   CostCenter,
+  CustomCategory,
 } from './types/finance';
 import { getCurrentMonthKey } from './utils/format';
 import { seedDemoWorkspace } from './services/firestoreService';
@@ -45,17 +47,26 @@ import { DashboardView } from './components/DashboardView';
 import { CashFlowView } from './components/CashFlowView';
 import { CostCentersView } from './components/CostCentersView';
 import { AccountsView } from './components/AccountsView';
+import { CategoriesView } from './components/CategoriesView';
 import { ReportsView } from './components/ReportsView';
 import { CompanyView } from './components/CompanyView';
 import { TransactionModal } from './components/TransactionModal';
 
-type NavTab = 'visao' | 'fluxo' | 'obras' | 'contas' | 'relatorios' | 'empresa';
+type NavTab =
+  | 'visao'
+  | 'fluxo'
+  | 'obras'
+  | 'contas'
+  | 'categorias'
+  | 'relatorios'
+  | 'empresa';
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'visao', label: 'Visão Geral', icon: LayoutDashboard },
   { id: 'fluxo', label: 'Fluxo de Caixa', icon: ArrowLeftRight },
   { id: 'obras', label: 'Centros de Custo', icon: HardHat },
   { id: 'contas', label: 'Contas e Aplicações', icon: Landmark },
+  { id: 'categorias', label: 'Categorias', icon: Tag },
   { id: 'relatorios', label: 'Relatórios e PDF', icon: FileBarChart2 },
   { id: 'empresa', label: 'Cadastro da Empresa', icon: Building2 },
 ];
@@ -73,6 +84,7 @@ export default function App() {
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
+  const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
   const [transactions, setTransactions] = useState<CashTransaction[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
 
@@ -93,6 +105,7 @@ export default function App() {
         setCompany(null);
         setAccounts([]);
         setCostCenters([]);
+        setCustomCategories([]);
         setTransactions([]);
         setDataLoading(false);
       }
@@ -106,7 +119,7 @@ export default function App() {
     if (!authReady || !uid) return;
     setDataLoading(true);
 
-    let pendingListeners = 4;
+    let pendingListeners = 5;
     const markLoaded = () => {
       pendingListeners -= 1;
       if (pendingListeners <= 0) setDataLoading(false);
@@ -182,6 +195,31 @@ export default function App() {
       }
     );
 
+    const categoriesQ = query(
+      collection(db, 'categories'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const unsubCategories = onSnapshot(
+      categoriesQ,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CustomCategory, 'id'>),
+        }));
+        list.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        setCustomCategories(list);
+        markLoaded();
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'categories');
+        } catch (wrapped) {
+          setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+        }
+      }
+    );
+
     const txQ = query(
       collection(db, 'transactions'),
       where('ownerId', '==', uid),
@@ -210,6 +248,7 @@ export default function App() {
       unsubCompany();
       unsubAccounts();
       unsubCostCenters();
+      unsubCategories();
       unsubTransactions();
     };
   }, [authReady, uid]);
@@ -474,6 +513,7 @@ export default function App() {
                   transactions={transactions}
                   costCenters={costCenters}
                   accounts={accounts}
+                  customCategories={customCategories}
                   selectedMonthKey={selectedMonthKey}
                   onSelectMonthKey={setSelectedMonthKey}
                   onNewTransaction={() => openNewTransaction()}
@@ -498,11 +538,20 @@ export default function App() {
                 />
               )}
 
+              {activeTab === 'categorias' && (
+                <CategoriesView
+                  uid={uid}
+                  customCategories={customCategories}
+                  transactions={transactions}
+                />
+              )}
+
               {activeTab === 'relatorios' && (
                 <ReportsView
                   company={company}
                   accountsWithBalance={accountsWithBalance}
                   costCenters={costCenters}
+                  customCategories={customCategories}
                   transactions={transactions}
                   selectedMonthKey={selectedMonthKey}
                   onSelectMonthKey={setSelectedMonthKey}
@@ -523,6 +572,7 @@ export default function App() {
         uid={uid}
         accountsWithBalance={accountsWithBalance}
         costCenters={costCenters}
+        customCategories={customCategories}
         editingTx={editingTx}
         defaultCostCenterId={defaultCostCenterId}
       />

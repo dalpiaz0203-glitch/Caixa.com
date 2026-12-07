@@ -11,6 +11,8 @@ import {
   BankAccount,
   CashTransaction,
   CostCenter,
+  CustomCategory,
+  TRANSACTION_CATEGORIES,
 } from '../types/finance';
 import {
   deleteTransaction,
@@ -22,6 +24,7 @@ interface CashFlowViewProps {
   transactions: CashTransaction[];
   costCenters: CostCenter[];
   accounts: BankAccount[];
+  customCategories: CustomCategory[];
   selectedMonthKey: string;
   onSelectMonthKey: (monthKey: string) => void;
   onNewTransaction: () => void;
@@ -32,6 +35,7 @@ export function CashFlowView({
   transactions,
   costCenters,
   accounts,
+  customCategories,
   selectedMonthKey,
   onSelectMonthKey,
   onNewTransaction,
@@ -39,6 +43,7 @@ export function CashFlowView({
 }: CashFlowViewProps) {
   const [periodScope, setPeriodScope] = useState<'mes' | 'ano' | 'todos'>('mes');
   const [typeFilter, setTypeFilter] = useState<'todos' | 'entrada' | 'saida'>('todos');
+  const [categoryFilter, setCategoryFilter] = useState<string>('todos');
   const [costCenterFilter, setCostCenterFilter] = useState<string>('todos');
   const [accountFilter, setAccountFilter] = useState<string>('todos');
   const [statusFilter, setStatusFilter] = useState<'todos' | 'realizado' | 'previsto'>('todos');
@@ -47,6 +52,17 @@ export function CashFlowView({
 
   const selectedYear = selectedMonthKey.slice(0, 4);
 
+  const categoryOptions = useMemo(() => {
+    const set = new Set<string>();
+    TRANSACTION_CATEGORIES.saida.forEach((c) => set.add(c));
+    TRANSACTION_CATEGORIES.entrada.forEach((c) => set.add(c));
+    customCategories.forEach((c) => set.add(c.name));
+    transactions.forEach((t) => {
+      if (t.category) set.add(t.category);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [customCategories, transactions]);
+
   const filtered = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return transactions
@@ -54,6 +70,7 @@ export function CashFlowView({
         if (periodScope === 'mes' && tx.monthKey !== selectedMonthKey) return false;
         if (periodScope === 'ano' && !tx.monthKey.startsWith(selectedYear)) return false;
         if (typeFilter !== 'todos' && tx.type !== typeFilter) return false;
+        if (categoryFilter !== 'todos' && tx.category !== categoryFilter) return false;
         if (costCenterFilter !== 'todos' && tx.costCenterId !== costCenterFilter) return false;
         if (accountFilter !== 'todos' && tx.accountId !== accountFilter) return false;
         if (statusFilter !== 'todos' && tx.status !== statusFilter) return false;
@@ -70,6 +87,7 @@ export function CashFlowView({
     selectedMonthKey,
     selectedYear,
     typeFilter,
+    categoryFilter,
     costCenterFilter,
     accountFilter,
     statusFilter,
@@ -159,7 +177,7 @@ export function CashFlowView({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           <div className="relative lg:col-span-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -179,6 +197,19 @@ export function CashFlowView({
             <option value="todos">Tipo: Entradas e Saídas</option>
             <option value="entrada">Somente Entradas</option>
             <option value="saida">Somente Saídas</option>
+          </select>
+
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+          >
+            <option value="todos">Categoria: Todas</option>
+            {categoryOptions.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
           </select>
 
           <select

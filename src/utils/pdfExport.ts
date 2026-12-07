@@ -65,18 +65,20 @@ function drawCompanyHeader(
 
   doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text(reportTitle, 14, 40);
+  doc.setFontSize(12.5);
+  doc.text(reportTitle, 14, 40, { maxWidth: pageWidth - 28 });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.8);
   doc.setTextColor(71, 85, 105);
-  doc.text(subtitle, 14, 46);
+  const subtitleLines = doc.splitTextToSize(subtitle, pageWidth - 28) as string[];
+  doc.text(subtitleLines, 14, 46);
 
+  const lineY = 46 + Math.max(1, subtitleLines.length) * 4;
   doc.setDrawColor(226, 232, 240);
-  doc.line(14, 49, pageWidth - 14, 49);
+  doc.line(14, lineY, pageWidth - 14, lineY);
 
-  return 55;
+  return lineY + 6;
 }
 
 function drawFooter(doc: JsPdfWithAutoTable, company: CompanyProfile | null) {
@@ -104,6 +106,8 @@ function drawFooter(doc: JsPdfWithAutoTable, company: CompanyProfile | null) {
 export interface MonthlyPdfParams {
   company: CompanyProfile | null;
   monthKey: string;
+  periodLabel?: string;
+  filterSummary?: string;
   costCenterFilterName: string;
   transactions: CashTransaction[];
   costCenters: CostCenter[];
@@ -113,19 +117,23 @@ export interface MonthlyPdfParams {
 export function exportMonthlyReportPDF({
   company,
   monthKey,
+  periodLabel,
+  filterSummary,
   costCenterFilterName,
   transactions,
   costCenters,
   accounts,
 }: MonthlyPdfParams): void {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) as JsPdfWithAutoTable;
-  const periodLabel = formatMonthFull(monthKey);
+  const effectivePeriodLabel = periodLabel || formatMonthFull(monthKey);
+  const effectiveSubtitle =
+    filterSummary || `Filtro de Centro de Custo: ${costCenterFilterName}`;
 
   let y = drawCompanyHeader(
     doc,
     company,
-    `Relatório Mensal de Entradas e Saídas — ${periodLabel}`,
-    `Filtro de Centro de Custo: ${costCenterFilterName}`
+    `Relatório Financeiro de Entradas e Saídas — ${effectivePeriodLabel}`,
+    effectiveSubtitle
   );
 
   const realizedInflows = transactions
@@ -146,11 +154,11 @@ export function exportMonthlyReportPDF({
 
   autoTable(doc, {
     startY: y,
-    head: [['Indicador Financeiro', 'Realizado no Mês', 'Previsto / Aberto', 'Total Projetado']],
+    head: [['Indicador Financeiro', 'Realizado no Período', 'Previsto / Aberto', 'Total Filtrado']],
     body: [
       ['Total de Entradas (Receitas)', formatBRL(realizedInflows), formatBRL(plannedInflows), formatBRL(realizedInflows + plannedInflows)],
-      ['Total de Saídas (Custos e Despesas)', formatBRL(realizedOutflows), formatBRL(plannedOutflows), formatBRL(realizedOutflows + plannedOutflows)],
-      ['Resultado Líquido do Mês', formatBRL(netRealized), formatBRL(plannedInflows - plannedOutflows), formatBRL(realizedInflows + plannedInflows - (realizedOutflows + plannedOutflows))],
+      ['Total de Saídas (Gastos e Custos)', formatBRL(realizedOutflows), formatBRL(plannedOutflows), formatBRL(realizedOutflows + plannedOutflows)],
+      ['Resultado Líquido do Período', formatBRL(netRealized), formatBRL(plannedInflows - plannedOutflows), formatBRL(realizedInflows + plannedInflows - (realizedOutflows + plannedOutflows))],
       ['Disponibilidade em Contas (Corrente/Caixa)', formatBRL(totalAvailable), '—', formatBRL(totalAvailable)],
       ['Valores Aplicados / Investimentos', formatBRL(totalApplied), '—', formatBRL(totalApplied)],
     ],
@@ -166,6 +174,57 @@ export function exportMonthlyReportPDF({
   });
 
   y = (doc.lastAutoTable?.finalY ?? y) + 8;
+
+  // Category Breakdown summary
+  const catMap = new Map<string, { count: number; entradas: number; saidas: number }>();
+  transactions.forEach((tx) => {
+    const key = tx.category || 'Sem categoria';
+    const curr = catMap.get(key) || { count: 0, entradas: 0, saidas: 0 };
+    curr.count += 1;
+    if (tx.type === 'entrada') curr.entradas += tx.amount;
+    else curr.saidas += tx.amount;
+    catMap.set(key, curr);
+  });
+
+  const totalOutflowsAll = realizedOutflows + plannedOutflows;
+  const categoryRows = Array.from(catMap.entries())
+    .sort((a, b) => b[1].saidas - a[1].saidas || b[1].entradas - a[1].entradas)
+    .map(([catName, stats]) => [
+      catName,
+      String(stats.count),
+      formatBRL(stats.entradas),
+      formatBRL(stats.saidas),
+      formatBRL(stats.entradas - stats.saidas),
+      totalOutflowsAll > 0
+        ? formatPercent((stats.saidas / totalOutflowsAll) * 100)
+        : '0,0%',
+    ]);
+
+  if (categoryRows.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Resumo por Categoria (Gastos e Receitas no Período)', 14, y);
+
+    autoTable(doc, {
+      startY: y + 3,
+      head: [['Categoria', 'Qtd.', 'Entradas', 'Saídas (Gastos)', 'Saldo', '% dos Gastos']],
+      body: categoryRows,
+      theme: 'striped',
+      headStyles: { fillColor: [51, 65, 85], textColor: 255, fontSize: 8.5 },
+      bodyStyles: { fontSize: 8.2 },
+      columnStyles: {
+        1: { halign: 'right', cellWidth: 14 },
+        2: { halign: 'right' },
+        3: { halign: 'right', fontStyle: 'bold' },
+        4: { halign: 'right' },
+        5: { halign: 'right', cellWidth: 24 },
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    y = (doc.lastAutoTable?.finalY ?? y) + 8;
+  }
 
   // Cost Center summary in this month
   const ccMap = new Map<string, { name: string; entradas: number; saidas: number; budget: number }>();
@@ -262,7 +321,7 @@ export function exportMonthlyReportPDF({
 
     autoTable(doc, {
       startY: y + 3,
-      head: [['Conta Bancária', 'Entradas no Mês', 'Saídas no Mês', 'Saldo Atual', 'Valor Aplicado']],
+      head: [['Conta Bancária', 'Entradas no Período', 'Saídas no Período', 'Saldo Atual', 'Valor Aplicado']],
       body: accRows,
       theme: 'striped',
       headStyles: { fillColor: [51, 65, 85], textColor: 255, fontSize: 8.5 },
@@ -324,7 +383,14 @@ export function exportMonthlyReportPDF({
   }
 
   drawFooter(doc, company);
-  doc.save(`Relatorio_Mensal_${monthKey}.pdf`);
+  const safeSlug = periodLabel
+    ? periodLabel
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+    : monthKey;
+  doc.save(`Relatorio_Financeiro_${safeSlug || monthKey}.pdf`);
 }
 
 export interface ComparativePdfParams {

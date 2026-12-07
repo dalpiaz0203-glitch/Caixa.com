@@ -337,6 +337,43 @@
         }
       },
       "required": ["ownerId", "type", "description", "amount", "date", "monthKey", "category", "costCenterId", "costCenterName", "accountId", "accountName", "status", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Categoria personalizada de entrada ou saída cadastrada pela empresa.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "type": {
+          "type": "string",
+          "enum": ["entrada", "saida"],
+          "maxLength": 16
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "type", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -355,6 +392,10 @@
     "/transactions/{transactionId}": {
       "schema": { "$ref": "#/entities/Transaction" },
       "description": "Lançamentos financeiros de entradas e saídas por mês e obra."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Categorias personalizadas de entradas e saídas."
     }
   }
 }

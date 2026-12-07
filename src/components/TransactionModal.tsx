@@ -6,6 +6,7 @@ import {
   BankAccount,
   CashTransaction,
   CostCenter,
+  CustomCategory,
   FIELD_LIMITS,
   PAYMENT_METHODS,
   TRANSACTION_CATEGORIES,
@@ -14,6 +15,7 @@ import {
 } from '../types/finance';
 import {
   createAccount,
+  createCategory,
   createTransaction,
   updateTransaction,
 } from '../services/firestoreService';
@@ -25,6 +27,7 @@ interface TransactionModalProps {
   uid: string;
   accountsWithBalance: { account: BankAccount; currentBalance: number }[];
   costCenters: CostCenter[];
+  customCategories: CustomCategory[];
   editingTx?: CashTransaction | null;
   defaultCostCenterId?: string;
 }
@@ -35,6 +38,7 @@ export function TransactionModal({
   uid,
   accountsWithBalance,
   costCenters,
+  customCategories,
   editingTx,
   defaultCostCenterId,
 }: TransactionModalProps) {
@@ -62,10 +66,17 @@ export function TransactionModal({
   const [newAccBalance, setNewAccBalance] = useState('0');
   const [creatingAccount, setCreatingAccount] = useState(false);
 
+  // Inline quick category creation
+  const [showQuickCategory, setShowQuickCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [creatingCategory, setCreatingCategory] = useState(false);
+
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
     setShowQuickAccount(false);
+    setShowQuickCategory(false);
+    setNewCategoryName('');
     if (editingTx) {
       setType(editingTx.type);
       setDescription(editingTx.description);
@@ -100,13 +111,79 @@ export function TransactionModal({
 
   const parsedAmountPreview = Number(amountStr.replace(',', '.')) || 0;
 
+  const getCategoriesForType = (targetType: TransactionType): string[] => {
+    const defaults = TRANSACTION_CATEGORIES[targetType];
+    const customs = customCategories
+      .filter((c) => c.type === targetType)
+      .map((c) => c.name);
+    const merged: string[] = [];
+    const seen = new Set<string>();
+    [...defaults, ...customs].forEach((name) => {
+      const key = name.trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        merged.push(name);
+      }
+    });
+    if (
+      editingTx &&
+      editingTx.type === targetType &&
+      editingTx.category &&
+      !seen.has(editingTx.category.trim().toLowerCase())
+    ) {
+      merged.push(editingTx.category);
+    }
+    return merged;
+  };
+
+  const availableCategories = useMemo(
+    () => getCategoriesForType(type),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [type, customCategories, editingTx]
+  );
+
   if (!isOpen) return null;
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
-    const list = TRANSACTION_CATEGORIES[nextType];
+    const list = getCategoriesForType(nextType);
     if (!list.includes(category)) {
-      setCategory(list[0]);
+      setCategory(list[0] || '');
+    }
+  };
+
+  const handleQuickCreateCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      setErrorMsg('Informe o nome da nova categoria.');
+      return;
+    }
+    const existing = availableCategories.find(
+      (c) => c.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existing) {
+      setCategory(existing);
+      setShowQuickCategory(false);
+      setNewCategoryName('');
+      return;
+    }
+    setErrorMsg('');
+    setCreatingCategory(true);
+    try {
+      await createCategory(uid, {
+        name: trimmed,
+        type,
+        description: '',
+      });
+      setCategory(trimmed);
+      setShowQuickCategory(false);
+      setNewCategoryName('');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao cadastrar categoria.'
+      );
+    } finally {
+      setCreatingCategory(false);
     }
   };
 
@@ -454,20 +531,56 @@ export function TransactionModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Categoria *
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700">
+                  Categoria *
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickCategory((v) => !v)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 underline underline-offset-2 whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {showQuickCategory ? 'Cancelar' : 'Nova categoria'}
+                </button>
+              </div>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
               >
-                {TRANSACTION_CATEGORIES[type].map((cat) => (
+                {availableCategories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
                 ))}
               </select>
+
+              {showQuickCategory && (
+                <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                  <div className="text-xs font-semibold text-slate-800">
+                    Nova categoria de {type === 'entrada' ? 'Entrada' : 'Saída'}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      maxLength={FIELD_LIMITS.category.name}
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="Ex.: Aluguel de Andaimes"
+                      className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      disabled={creatingCategory}
+                      onClick={handleQuickCreateCategory}
+                      className="px-3 py-1.5 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
+                    >
+                      {creatingCategory ? 'Salvando...' : 'Salvar'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
